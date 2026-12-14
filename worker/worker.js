@@ -88,8 +88,10 @@ export default {
     let g;
     try {
       let url;
+      const t0 = Date.now();
+      // chaque modèle a 20 s maximum ; s'il traîne (surcharge), on passe au suivant
       const call = (gen) => fetch(url, {
-        method: 'POST',
+        method: 'POST', signal: AbortSignal.timeout(20000),
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ownKey || env.GEMINI_KEY },
         body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: gen })
       });
@@ -101,16 +103,20 @@ export default {
       const models = [...new Set([model, ...(env.FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3.5-flash-lite').split(',').map(s => s.trim()).filter(Boolean)])];
       let r;
       for (const m of models) {
+        if (Date.now() - t0 > 55000) break;
         url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
         // réflexion courte pour aller vite ; si le modèle refuse ce réglage, on relance sans
-        r = lvl === 'default' ? await call(base) : await call({ ...base, thinkingConfig: { thinkingLevel: lvl } });
-        if (r.status === 400 && lvl !== 'default') {
-          const t = await r.clone().text();
-          if (/thinking/i.test(t)) r = await call(base);
-        }
+        try {
+          r = lvl === 'default' ? await call(base) : await call({ ...base, thinkingConfig: { thinkingLevel: lvl } });
+          if (r.status === 400 && lvl !== 'default') {
+            const t = await r.clone().text();
+            if (/thinking/i.test(t)) r = await call(base);
+          }
+        } catch (e) { console.log('modèle trop lent', m, Math.round((Date.now() - t0) / 1000) + ' s'); r = null; continue; }
+        console.log('réponse', m, r.status, Math.round((Date.now() - t0) / 1000) + ' s');
         if (r.ok || ![404, 429, 500, 503].includes(r.status)) break;
-        console.log('modèle indisponible', m, r.status);
       }
+      if (!r) return json({ error: 'gemini', detail: 'Les modèles Gemini sont trop lents en ce moment, réessaie dans quelques minutes.' }, 504);
       g = await r.json();
       if (!r.ok) {
         console.log('gemini', r.status, JSON.stringify(g).slice(0, 300));

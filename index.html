@@ -853,9 +853,9 @@ async function analyzePlate(){
   try{
     const tok=await cloud.user.getIdToken(),hd={'Content-Type':'application/json','Authorization':'Bearer '+tok},k=gkey();if(k)hd['X-Gemini-Key']=k;
     const t0=Date.now(),body=JSON.stringify({images:[p.top.b64,...(p.side?[p.side.b64]:[])],ref:{label:refLabel(p.ref)},note:p.note});
-    // réseau mobile parfois bloqué : 45 s par essai, puis un 2e essai automatique
-    const send=async()=>{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);try{return await fetch(WORKER_URL,{signal:ctl.signal,method:'POST',headers:hd,body,cache:'no-store'})}finally{clearTimeout(to)}};
-    let r;try{r=await send()}catch(e){if(e&&e.name==='AbortError'){toast('Connexion lente, nouvel essai…');r=await send()}else throw e}const j=await r.json().catch(()=>({}));
+    // le serveur essaie plusieurs modèles (20 s max chacun) : on attend jusqu'à 75 s ; nouvel essai seulement si le réseau a coupé
+    const send=async()=>{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),75000);try{return await fetch(WORKER_URL,{signal:ctl.signal,method:'POST',headers:hd,body,cache:'no-store'})}finally{clearTimeout(to)}};
+    let r;try{r=await send()}catch(e){if(e&&e.name!=='AbortError'){toast('Réseau coupé, nouvel essai…');r=await send()}else throw e}const j=await r.json().catch(()=>({}));
     if(!r.ok){p.busy=false;renderS();
       const sec=Math.round((Date.now()-t0)/1000);console.warn('photo',r.status,j);
       toast(j.error==='quota'?`Limite atteinte : ${j.limit} photos par jour. Réessaie demain ou ajoute ta clé Gemini dans les réglages.`:j.error==='gemini_quota'?'Le quota gratuit de Gemini est épuisé pour aujourd\'hui.':j.error==='auth'?'Session expirée : reconnecte-toi.':`Échec (${r.status} ${j.error||''}, ${sec} s) : ${String(j.detail||'').slice(0,160)}`);return}
