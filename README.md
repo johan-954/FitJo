@@ -17,10 +17,10 @@ Appli perso de suivi nutrition et musculation : repas et macros selon le type de
 1. **Firebase** : créer le projet, ajouter une appli Web, activer Authentication > Google, créer Firestore (europe-west9, mode production).
 2. Coller l'objet `firebaseConfig` dans `index.html`, à la ligne `const FIREBASE_CONFIG=null;`.
 3. **Firestore > Règles** : remplacer le contenu par celui de `firestore.rules`, puis Publier.
-4. **GitHub** : créer un dépôt public `fitjo` et y envoyer tous les fichiers (dossier `img` compris).
+4. **GitHub** : créer un dépôt public `FitJo` et y envoyer tous les fichiers (dossier `img` compris).
 5. Dépôt > Settings > Pages : Source « Deploy from a branch », branche `main`, dossier `/ (root)`.
 6. **Firebase > Authentication > Paramètres > Domaines autorisés** : ajouter `johan-954.github.io`.
-7. Ouvrir `https://johan-954.github.io/fitjo/` sur le téléphone, se connecter, puis menu ⋮ > « Ajouter à l'écran d'accueil ».
+7. Ouvrir `https://johan-954.github.io/FitJo/` sur le téléphone, se connecter, puis menu ⋮ > « Ajouter à l'écran d'accueil ».
 
 ## Mettre à jour
 
