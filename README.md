@@ -1,0 +1,31 @@
+# FitJo
+
+Appli perso de suivi nutrition et musculation : repas et macros selon le type de jour (sèche, maintien, cheat meal), séances push, pull et legs avec minuteur, calendrier, poids, scan des codes-barres (Open Food Facts) et synchronisation entre appareils (Firebase).
+
+## Fichiers
+
+| Fichier | Rôle |
+| --- | --- |
+| `index.html` | Toute l'appli (interface, logique, synchro, scan) |
+| `img/` | Photos des exercices (Free Exercise DB, domaine public) |
+| `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil |
+| `sw.js` | Cache pour l'utilisation hors ligne |
+| `firestore.rules` | Règles de sécurité à coller dans Firebase |
+
+## Mise en ligne
+
+1. **Firebase** : créer le projet, ajouter une appli Web, activer Authentication > Google, créer Firestore (europe-west9, mode production).
+2. Coller l'objet `firebaseConfig` dans `index.html`, à la ligne `const FIREBASE_CONFIG=null;`.
+3. **Firestore > Règles** : remplacer le contenu par celui de `firestore.rules`, puis Publier.
+4. **GitHub** : créer un dépôt public `fitjo` et y envoyer tous les fichiers (dossier `img` compris).
+5. Dépôt > Settings > Pages : Source « Deploy from a branch », branche `main`, dossier `/ (root)`.
+6. **Firebase > Authentication > Paramètres > Domaines autorisés** : ajouter `johan-954.github.io`.
+7. Ouvrir `https://johan-954.github.io/fitjo/` sur le téléphone, se connecter, puis menu ⋮ > « Ajouter à l'écran d'accueil ».
+
+## Mettre à jour
+
+Modifier les fichiers sur GitHub : la nouvelle version est en ligne en environ une minute. Si l'ancienne reste affichée, changer `fitjo-v1` en `fitjo-v2` dans `sw.js`.
+
+## Coût
+
+Tout est sur les offres gratuites : GitHub Pages, et la formule Spark de Firebase (aucune carte bancaire). Ne pas passer à la formule Blaze.
