@@ -142,9 +142,14 @@ function buildPrompt(b) {
 ${two}
 ${ref}
 ${note}
-Pour chaque aliment visible, donne : son nom en français (court), son poids estimé en grammes tel que servi (cuit si cuit), et ses valeurs pour 100 g (kcal, protéines, glucides, lipides) d'après les tables nutritionnelles usuelles (Ciqual).
-Ajoute une ligne séparée pour la matière grasse de cuisson ou la sauce si elle est probable, même si elle n'est pas bien visible.
-Sois réaliste sur les portions : les gros tas d'aliments sont souvent sous-estimés.
+Méthode, étape par étape :
+1. Repère chaque aliment, y compris ce qui est caché sous une sauce (regarde les formes et les reliefs).
+2. Mesure ses dimensions (longueur, largeur, épaisseur ou hauteur du tas) en t'aidant de l'échelle, puis déduis son volume et son poids.
+3. Compare avec les portions courantes en France pour vérifier : filet de poisson pané 100 à 130 g ; steak haché 100 à 125 g ; blanc de poulet 120 à 150 g ; assiette de pâtes, riz ou gnocchis cuits 180 à 250 g (le double pour une grosse assiette) ; pomme de terre moyenne 150 g ; portion de légumes 150 à 200 g ; tranche de pain 30 à 40 g ; œuf 55 g.
+4. Matières grasses : tout ce qui est poêlé, sauté, pané ou frit a absorbé de l'huile ou du beurre. Ajoute une ligne séparée « huile » ou « beurre de cuisson » (10 à 15 g pour une poêlée, davantage pour une friture), même si elle ne se voit pas. Pour une sauce, estime ses ingrédients (crème, fromage, beurre) et donne-la sur une ligne avec ses valeurs moyennes.
+5. Les estimations visuelles sont presque toujours trop basses, surtout pour les féculents, les sauces et l'huile : en cas de doute entre deux valeurs, prends la plus haute.
+Pour chaque aliment, donne : son nom en français (court), son poids en grammes tel que servi (cuit si cuit), et ses valeurs pour 100 g (kcal, protéines, glucides, lipides) d'après les tables Ciqual.
+Si l'utilisateur donne une précision (poids, ingrédients, quantité d'huile), elle passe avant ce que tu vois.
 Dans "comment", une phrase courte sur la fiabilité de l'estimation (en français).`;
 }
 

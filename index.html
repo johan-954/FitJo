@@ -639,6 +639,7 @@ function renderS(){
   }else if(sh.kind==='settings'){
     pn.innerHTML=shHead('Réglages')+acctBox()+`<div class="lbl">Photo d'assiette</div><p class="small muted" style="margin-top:0">Mesure ta main une fois : elle sert d'échelle à l'IA quand tu la poses à côté de l'assiette.</p><div class="prof" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f">Longueur main (cm)<input type="number" inputmode="decimal" data-hd="l" value="${S.hand?S.hand.l:''}" placeholder="poignet → majeur"></label><label class="f">Largeur main (cm)<input type="number" inputmode="decimal" data-hd="w" value="${S.hand?S.hand.w:''}" placeholder="aux jointures"></label></div>
     <label class="f" style="margin-top:10px">Ma clé Gemini (facultatif)<input id="gk" type="password" autocomplete="off" placeholder="Pour ne pas utiliser le quota partagé" value="${esc(gkey())}"></label><p class="small muted">Gardée uniquement sur cet appareil, jamais envoyée sur ton compte.</p>
+    <div class="row" style="margin-top:6px"><span class="small">${S.aiCal&&S.aiCal.n?(S.aiCal.n<3?`Correction des portions : en apprentissage (${S.aiCal.n}/3 repas)`:`Correction des portions : ${pct(aiF())} (sur ${S.aiCal.n} repas)`):'Correction des portions : apprise après 3 repas corrigés'}</span>${S.aiCal&&S.aiCal.n?'<button class="btn sm ghost" data-a="calrst">Réinitialiser</button>':''}</div>
     <div class="lbl">Mon profil</div><div class="prof"><label class="f">Sexe<select data-pf="sex" style="background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 8px;font-size:16px"><option value="h" ${S.prof.sex==='h'?'selected':''}>H</option><option value="f" ${S.prof.sex==='f'?'selected':''}>F</option></select></label><label class="f">Âge<input type="number" inputmode="numeric" data-pf="age" value="${S.prof.age}"></label><label class="f">Taille<input type="number" inputmode="numeric" data-pf="cm" value="${S.prof.cm}"></label><label class="f">Poids<input type="number" inputmode="decimal" value="${fr(kgNow())}" disabled title="Ta dernière pesée"></label></div><p class="small muted">Le poids vient de ta dernière pesée. Métabolisme de base : ${r0(bmr())} kcal.</p>
     <div class="lbl">Objectifs quotidiens</div><div class="prof" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label class="f">Eau (ml)<input type="number" inputmode="numeric" data-gl="eau" value="${S.goals.eau}"></label><label class="f">Pas<input type="number" inputmode="numeric" data-gl="pas" value="${S.goals.pas}"></label><label class="f">Sommeil (h)<input type="number" inputmode="decimal" data-gl="som" value="${S.goals.som}"></label></div>
     <div class="lbl">Objectifs par type de jour</div><div class="tgt"><span></span><span class="hh">kcal</span><span class="hh">Prot.</span><span class="hh">Gluc.</span><span class="hh">Lip.</span>${['seche','maintien','cheat'].map(k=>`<span class="tag t-${k}"><i></i>${T()[k].n}</span>${['k','p','g','l'].map(m=>`<input type="number" inputmode="numeric" value="${T()[k][m]}" data-tg="${k}:${m}" aria-label="${T()[k].n} ${m}">`).join('')}`).join('')}</div>
@@ -719,8 +720,9 @@ document.addEventListener('click',e=>{
   case 'phclr':e.preventDefault();sh.ph[v]=null;sh.ph.res=null;renderS();break;
   case 'phgo':analyzePlate();break;
   case 'phinc':{const [i,d]=v.split(':');const it=sh.ph.res.items[+i];it.grams=Math.max(0,r0(it.grams+ +d));renderS();break}
+  case 'calrst':S.aiCal=null;save();renderS();toast('Correction des portions remise à zéro');break;
   case 'phtog':{const it=sh.ph.res.items[+v];it.off=!it.off;renderS();break}
-  case 'phadd':{const L=dayLog(cur)[sh.meal],its=sh.ph.res.items.filter(x=>!x.off&&x.grams>0),n0=L.length;
+  case 'phadd':{const L=dayLog(cur)[sh.meal],its=sh.ph.res.items.filter(x=>!x.off&&x.grams>0),n0=L.length;aiLearn(its);
     its.forEach(x=>{const r=x.grams/100;L.push({name:x.name,q:x.grams,k:x.kcal_100g*r,p:x.prot_100g*r,g:x.gluc_100g*r,l:x.lip_100g*r,ai:1})});
     closeS();save();render();toast(its.length+' aliment'+(its.length>1?'s':'')+' ajouté'+(its.length>1?'s':''),()=>L.splice(n0));break}
   case 'bcgo':{const c=(document.getElementById('bc').value||'').replace(/\D/g,'');if(c.length<8){toast('Un code-barres fait 8 ou 13 chiffres');break}lookup(c);break}
@@ -813,6 +815,11 @@ let y0=null;pn.addEventListener('touchstart',e=>{if(pn.scrollTop<=0)y0=e.touches
 pn.addEventListener('touchmove',e=>{if(y0==null)return;const dy=e.touches[0].clientY-y0;if(dy>0)pn.style.transform=`translateY(${dy}px)`},{passive:true});
 pn.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;pn.style.transform='';y0=null;if(dy>90)closeS()});
 /* ---------- photo d'assiette (IA via le Worker) ---------- */
+// correction apprise : moyenne glissante (log) du rapport grammes finaux / grammes de l'IA
+const aiF=()=>{const c=S.aiCal;if(!c||c.n<3)return 1;return Math.min(1.5,Math.max(0.75,Math.exp(c.m)))};
+function aiLearn(items){let raw=0,fin=0;items.forEach(x=>{if(x.raw>0){raw+=x.raw;fin+=x.grams}});if(raw<=0)return;
+  const lr=Math.log(Math.min(2,Math.max(0.5,fin/raw))),c=S.aiCal||{n:0,m:0};c.m=c.n?c.m*0.75+lr*0.25:lr;c.n++;S.aiCal=c}
+const pct=f=>(f>=1?'+':'−')+Math.abs(Math.round((f-1)*100))+' %';
 const gkey=()=>{try{return localStorage.getItem('fitjo_gk')||''}catch(e){return ''}};
 const REFS=()=>[['main',S.hand&&S.hand.l?`Ma main (${fr(S.hand.l)} cm)`:'Ma main'],['carte','Carte bancaire'],['fourchette','Fourchette'],['regle','Règle 30 cm'],['aucune','Rien']];
 function refLabel(r){
@@ -834,8 +841,9 @@ function photoUI(mnm){
     out+=`<div class="qty"><div class="row" style="margin-bottom:6px"><strong>Résultat</strong><span class="small muted">${p.quota!=null?`${p.quota} photo${p.quota>1?'s':''} restante${p.quota>1?'s':''} aujourd'hui`:''}</span></div>
     ${its.length?its.map((x,i)=>`<div class="pi ${x.off?'off':''}"><button class="ck" data-a="phtog" data-v="${i}" aria-label="${x.off?'Inclure':'Exclure'}">${x.off?'':I.ok}</button><div class="nm">${esc(x.name)}<small>${r0(x.kcal_100g*x.grams/100)} kcal, P ${r0(x.prot_100g*x.grams/100)}</small></div><div class="g"><button data-a="phinc" data-v="${i}:-10" aria-label="Moins 10 g">−</button><span>${r0(x.grams)} g</span><button data-a="phinc" data-v="${i}:10" aria-label="Plus 10 g">+</button></div></div>`).join(''):'<p class="empty">Aucun aliment reconnu. Essaie avec plus de lumière ou une photo plus proche.</p>'}
     ${p.res.comment?`<p class="small muted" style="margin:8px 0 0">${esc(p.res.comment)}</p>`:''}
+    ${p.res.f&&p.res.f!==1?`<p class="small" style="margin:6px 0 0;color:var(--blue2)">Grammages ajustés de ${pct(p.res.f)} d'après tes corrections précédentes.</p>`:''}
     <div class="prev"><div><b>${r0(tot.k)}</b><span>kcal</span></div><div><b style="color:var(--p)">${r0(tot.p)}</b><span>prot.</span></div><div><b style="color:var(--g)">${r0(tot.g)}</b><span>gluc.</span></div><div><b style="color:var(--l)">${r0(tot.l)}</b><span>lip.</span></div></div>
-    <button class="btn" data-a="phadd" ${on.length?'':'disabled'}>Ajouter au ${mnm.toLowerCase()}</button><p class="small muted" style="margin:8px 0 0">Estimation de l'IA, souvent à 20 % près : ajuste les grammes si tu les connais.</p></div>
+    <button class="btn" data-a="phadd" ${on.length?'':'disabled'}>Ajouter au ${mnm.toLowerCase()}</button><p class="small muted" style="margin:8px 0 0">Estimation de l'IA, souvent à 20 % près : ajuste les grammes si tu les connais. FitJo apprend de tes corrections.</p></div>
     <button class="btn ghost" data-a="phgo" style="margin-top:10px">Relancer l'analyse</button>`;
   }else out+=`<button class="btn" data-a="phgo" style="margin-top:14px" ${p.top?'':'disabled'}>Analyser l'assiette</button><p class="small muted" style="margin:8px 0 0">Astuce : photo de côté prise vers 45°, objet de référence à plat à côté de l'assiette.</p>`;
   return out;
@@ -859,7 +867,7 @@ async function analyzePlate(){
     if(!r.ok){p.busy=false;renderS();
       const sec=Math.round((Date.now()-t0)/1000);console.warn('photo',r.status,j);
       toast(j.error==='quota'?`Limite atteinte : ${j.limit} photos par jour. Réessaie demain ou ajoute ta clé Gemini dans les réglages.`:j.error==='gemini_quota'?'Le quota gratuit de Gemini est épuisé pour aujourd\'hui.':j.error==='auth'?'Session expirée : reconnecte-toi.':`Échec (${r.status} ${j.error||''}, ${sec} s) : ${String(j.detail||'').slice(0,160)}`);return}
-    p.res={items:(j.items||[]).map(x=>({...x,grams:+x.grams||0,kcal_100g:+x.kcal_100g||0,prot_100g:+x.prot_100g||0,gluc_100g:+x.gluc_100g||0,lip_100g:+x.lip_100g||0})),comment:j.comment||''};
+    const f=aiF();p.res={f,items:(j.items||[]).map(x=>({...x,raw:+x.grams||0,grams:r0((+x.grams||0)*f),kcal_100g:+x.kcal_100g||0,prot_100g:+x.prot_100g||0,gluc_100g:+x.gluc_100g||0,lip_100g:+x.lip_100g||0})),comment:j.comment||''};
     p.quota=j.limit!=null?Math.max(0,j.limit-j.used):null;
   }catch(e){toast(e&&e.name==='AbortError'?'Pas de réponse du serveur : essaie en Wi-Fi ou réessaie dans un instant.':'Pas de connexion au serveur photo ('+(e&&e.message||e)+')')}
   p.busy=false;renderS();
