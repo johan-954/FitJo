@@ -12,6 +12,7 @@
     OWNER_LIMIT       (Texte)    30
     MODEL             (Texte)    gemini-4-hydrogen   (à changer si Google renomme ses modèles)
     THINKING          (Texte)    facultatif : low (par défaut), minimal, medium, high ou default
+    TEMPERATURE       (Texte)    facultatif : à laisser vide (1.0 par défaut, conseillé par Google)
   Et une liaison KV (Bindings > KV namespace) nommée QUOTA.
 */
 
@@ -91,7 +92,9 @@ export default {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ownKey || env.GEMINI_KEY },
         body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: gen })
       });
-      const base = { temperature: 0.2, responseMimeType: 'application/json', responseSchema: schema };
+      const base = { responseMimeType: 'application/json', responseSchema: schema };
+      // température par défaut (1.0), recommandée par Google pour ses modèles récents
+      if (env.TEMPERATURE) base.temperature = +env.TEMPERATURE;
       const lvl = (env.THINKING || 'low').toLowerCase();
       // réflexion courte pour aller vite ; si le modèle refuse ce réglage, on relance sans
       let r = lvl === 'default' ? await call(base) : await call({ ...base, thinkingConfig: { thinkingLevel: lvl } });
