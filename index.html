@@ -879,6 +879,9 @@ async function analyzePlate(){
       const sec=Math.round((Date.now()-t0)/1000);console.warn('photo',r.status,j);
       toast(j.error==='quota'?`Limite atteinte : ${j.limit} photos par jour. Réessaie demain ou ajoute ta clé Gemini dans les réglages.`:j.error==='gemini_quota'?'Le quota gratuit de Gemini est épuisé pour aujourd\'hui.':j.error==='auth'?'Session expirée : reconnecte-toi.':`Échec (${r.status} ${j.error||''}, ${sec} s) : ${String(j.detail||'').slice(0,160)}`);return}
     const f=aiF();p.res={f,items:(j.items||[]).map(x=>({...x,raw:+x.grams||0,grams:r0((+x.grams||0)*f),kcal_100g:+x.kcal_100g||0,prot_100g:+x.prot_100g||0,gluc_100g:+x.gluc_100g||0,lip_100g:+x.lip_100g||0})),comment:j.comment||''};
+    // filet de sécurité : l'IA oublie souvent l'huile des aliments panés, poêlés ou frits
+    const its=p.res.items;if(its.length&&!its.some(x=>/huile|beurre|mati[èe]re grasse/i.test(x.name))&&its.some(x=>/pan[ée]|po[êe]l|frit|saut[ée]|rissol|grill|cordon/i.test(x.name)))
+      its.push({name:'Huile de cuisson (ajoutée par FitJo)',raw:0,grams:10,kcal_100g:900,prot_100g:0,gluc_100g:0,lip_100g:100});
     p.quota=j.limit!=null?Math.max(0,j.limit-j.used):null;
   }catch(e){toast(e&&e.name==='AbortError'?'Pas de réponse du serveur : essaie en Wi-Fi ou réessaie dans un instant.':'Pas de connexion au serveur photo ('+(e&&e.message||e)+')')}
   p.busy=false;renderS();
