@@ -11,6 +11,7 @@
     OWNER_EMAILS      (Texte)    ton adresse Gmail (limite plus haute pour toi)
     OWNER_LIMIT       (Texte)    30
     MODEL             (Texte)    gemini-4-hydrogen   (à changer si Google renomme ses modèles)
+    THINKING          (Texte)    facultatif : low (par défaut), minimal, medium, high ou default
   Et une liaison KV (Bindings > KV namespace) nommée QUOTA.
 */
 
@@ -84,11 +85,20 @@ export default {
     };
     let g;
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const call = (gen) => fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ownKey || env.GEMINI_KEY },
-        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: schema } })
+        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: gen })
       });
+      const base = { temperature: 0.2, responseMimeType: 'application/json', responseSchema: schema };
+      const lvl = (env.THINKING || 'low').toLowerCase();
+      // réflexion courte pour aller vite ; si le modèle refuse ce réglage, on relance sans
+      let r = lvl === 'default' ? await call(base) : await call({ ...base, thinkingConfig: { thinkingLevel: lvl } });
+      if (r.status === 400 && lvl !== 'default') {
+        const t = await r.clone().text();
+        if (/thinking/i.test(t)) r = await call(base);
+      }
       g = await r.json();
       if (!r.ok) {
         const st = r.status === 429 ? 'gemini_quota' : 'gemini';

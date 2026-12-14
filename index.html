@@ -828,7 +828,7 @@ function photoUI(mnm){
   <div class="lbl">Posé à côté de l'assiette</div><div class="chips">${REFS().map(r=>`<button class="chip ${p.ref===r[0]?'on':''}" data-a="phref" data-v="${r[0]}">${esc(r[1])}</button>`).join('')}</div>
   ${p.ref==='main'&&!(S.hand&&S.hand.l)?'<p class="small muted" style="margin:4px 0 0">Mesure ta main dans les réglages pour une meilleure échelle.</p>':''}
   <div class="lbl">Précision (facultatif)</div><input id="phn" placeholder="Ex. pâtes carbo maison, 1 c. à soupe d'huile" value="${esc(p.note)}">`;
-  if(p.busy)out+=`<div class="busy"><span class="spin"></span>Analyse de l'assiette…</div>`;
+  if(p.busy)out+=`<div class="busy"><span class="spin"></span>Analyse de l'assiette… (10 à 30 s)</div>`;
   else if(p.res){
     const its=p.res.items,on=its.filter(x=>!x.off),tot=on.reduce((a,x)=>{const r=x.grams/100;return {k:a.k+x.kcal_100g*r,p:a.p+x.prot_100g*r,g:a.g+x.gluc_100g*r,l:a.l+x.lip_100g*r}},{k:0,p:0,g:0,l:0});
     out+=`<div class="qty"><div class="row" style="margin-bottom:6px"><strong>Résultat</strong><span class="small muted">${p.quota!=null?`${p.quota} photo${p.quota>1?'s':''} restante${p.quota>1?'s':''} aujourd'hui`:''}</span></div>
@@ -852,13 +852,13 @@ async function analyzePlate(){
   p.busy=true;p.res=null;renderS();
   try{
     const tok=await cloud.user.getIdToken(),hd={'Content-Type':'application/json','Authorization':'Bearer '+tok},k=gkey();if(k)hd['X-Gemini-Key']=k;
-    const r=await fetch(WORKER_URL,{method:'POST',headers:hd,body:JSON.stringify({images:[p.top.b64,...(p.side?[p.side.b64]:[])],ref:{label:refLabel(p.ref)},note:p.note})});
-    const j=await r.json().catch(()=>({}));
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),60000);const r=await fetch(WORKER_URL,{signal:ctl.signal,method:'POST',headers:hd,body:JSON.stringify({images:[p.top.b64,...(p.side?[p.side.b64]:[])],ref:{label:refLabel(p.ref)},note:p.note})});
+    clearTimeout(to);const j=await r.json().catch(()=>({}));
     if(!r.ok){p.busy=false;renderS();
       toast(j.error==='quota'?`Limite atteinte : ${j.limit} photos par jour. Réessaie demain ou ajoute ta clé Gemini dans les réglages.`:j.error==='gemini_quota'?'Le quota gratuit de Gemini est épuisé pour aujourd\'hui.':j.error==='auth'?'Session expirée : reconnecte-toi.':'L\'analyse a échoué, réessaie dans un instant.');return}
     p.res={items:(j.items||[]).map(x=>({...x,grams:+x.grams||0,kcal_100g:+x.kcal_100g||0,prot_100g:+x.prot_100g||0,gluc_100g:+x.gluc_100g||0,lip_100g:+x.lip_100g||0})),comment:j.comment||''};
     p.quota=j.limit!=null?Math.max(0,j.limit-j.used):null;
-  }catch(e){toast('Pas de connexion au serveur photo')}
+  }catch(e){toast(e&&e.name==='AbortError'?'L\'analyse a pris plus d\'une minute : réessaie, avec une seule photo si besoin.':'Pas de connexion au serveur photo')}
   p.busy=false;renderS();
 }
 
