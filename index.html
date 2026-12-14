@@ -842,8 +842,8 @@ function photoUI(mnm){
 }
 function loadPhoto(file,k){
   const img=new Image(),u=URL.createObjectURL(file);
-  img.onload=()=>{const M=1024,s=Math.min(1,M/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=r0(img.width*s);c.height=r0(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
-    const url=c.toDataURL('image/jpeg',0.82);sh.ph[k]={url,b64:url.split(',')[1]};sh.ph.res=null;renderS()};
+  img.onload=()=>{const M=800,s=Math.min(1,M/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=r0(img.width*s);c.height=r0(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    const url=c.toDataURL('image/jpeg',0.75);sh.ph[k]={url,b64:url.split(',')[1]};sh.ph.res=null;renderS()};
   img.onerror=()=>{URL.revokeObjectURL(u);toast('Photo illisible, réessaie')};img.src=u;
 }
 async function analyzePlate(){
@@ -852,14 +852,16 @@ async function analyzePlate(){
   p.busy=true;p.res=null;renderS();
   try{
     const tok=await cloud.user.getIdToken(),hd={'Content-Type':'application/json','Authorization':'Bearer '+tok},k=gkey();if(k)hd['X-Gemini-Key']=k;
-    const t0=Date.now(),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);const r=await fetch(WORKER_URL,{signal:ctl.signal,method:'POST',headers:hd,body:JSON.stringify({images:[p.top.b64,...(p.side?[p.side.b64]:[])],ref:{label:refLabel(p.ref)},note:p.note})});
-    clearTimeout(to);const j=await r.json().catch(()=>({}));
+    const t0=Date.now(),body=JSON.stringify({images:[p.top.b64,...(p.side?[p.side.b64]:[])],ref:{label:refLabel(p.ref)},note:p.note});
+    // réseau mobile parfois bloqué : 45 s par essai, puis un 2e essai automatique
+    const send=async()=>{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);try{return await fetch(WORKER_URL,{signal:ctl.signal,method:'POST',headers:hd,body,cache:'no-store'})}finally{clearTimeout(to)}};
+    let r;try{r=await send()}catch(e){if(e&&e.name==='AbortError'){toast('Connexion lente, nouvel essai…');r=await send()}else throw e}const j=await r.json().catch(()=>({}));
     if(!r.ok){p.busy=false;renderS();
       const sec=Math.round((Date.now()-t0)/1000);console.warn('photo',r.status,j);
       toast(j.error==='quota'?`Limite atteinte : ${j.limit} photos par jour. Réessaie demain ou ajoute ta clé Gemini dans les réglages.`:j.error==='gemini_quota'?'Le quota gratuit de Gemini est épuisé pour aujourd\'hui.':j.error==='auth'?'Session expirée : reconnecte-toi.':`Échec (${r.status} ${j.error||''}, ${sec} s) : ${String(j.detail||'').slice(0,160)}`);return}
     p.res={items:(j.items||[]).map(x=>({...x,grams:+x.grams||0,kcal_100g:+x.kcal_100g||0,prot_100g:+x.prot_100g||0,gluc_100g:+x.gluc_100g||0,lip_100g:+x.lip_100g||0})),comment:j.comment||''};
     p.quota=j.limit!=null?Math.max(0,j.limit-j.used):null;
-  }catch(e){toast(e&&e.name==='AbortError'?'Pas de réponse du serveur après 90 s : vérifie ta connexion et réessaie.':'Pas de connexion au serveur photo ('+(e&&e.message||e)+')')}
+  }catch(e){toast(e&&e.name==='AbortError'?'Pas de réponse du serveur : essaie en Wi-Fi ou réessaie dans un instant.':'Pas de connexion au serveur photo ('+(e&&e.message||e)+')')}
   p.busy=false;renderS();
 }
 

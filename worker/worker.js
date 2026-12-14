@@ -10,7 +10,8 @@
     DAILY_LIMIT       (Texte)    5     photos par jour et par personne
     OWNER_EMAILS      (Texte)    ton adresse Gmail (limite plus haute pour toi)
     OWNER_LIMIT       (Texte)    30
-    MODEL             (Texte)    gemini-4-hydrogen   (à changer si Google renomme ses modèles)
+    MODEL             (Texte)    gemini-3.8-flash   (à changer si Google renomme ses modèles)
+    FALLBACK_MODELS   (Texte)    facultatif : modèles de secours (par défaut gemini-3.5-flash,gemini-3.5-flash-lite)
     THINKING          (Texte)    facultatif : low (par défaut), minimal, medium, high ou default
     TEMPERATURE       (Texte)    facultatif : à laisser vide (1.0 par défaut, conseillé par Google)
   Et une liaison KV (Bindings > KV namespace) nommée QUOTA.
@@ -65,7 +66,7 @@ export default {
     // 4. Appel à Gemini
     const prompt = buildPrompt(body);
     const parts = [{ text: prompt }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
-    const model = env.MODEL || 'gemini-4-hydrogen';
+    const model = env.MODEL || 'gemini-3.8-flash';
     const schema = {
       type: 'OBJECT',
       properties: {
@@ -86,7 +87,7 @@ export default {
     };
     let g;
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      let url;
       const call = (gen) => fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ownKey || env.GEMINI_KEY },
@@ -96,14 +97,23 @@ export default {
       // température par défaut (1.0), recommandée par Google pour ses modèles récents
       if (env.TEMPERATURE) base.temperature = +env.TEMPERATURE;
       const lvl = (env.THINKING || 'low').toLowerCase();
-      // réflexion courte pour aller vite ; si le modèle refuse ce réglage, on relance sans
-      let r = lvl === 'default' ? await call(base) : await call({ ...base, thinkingConfig: { thinkingLevel: lvl } });
-      if (r.status === 400 && lvl !== 'default') {
-        const t = await r.clone().text();
-        if (/thinking/i.test(t)) r = await call(base);
+      // modèle principal, puis modèles de secours si Google est surchargé ou si le quota est épuisé
+      const models = [...new Set([model, ...(env.FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3.5-flash-lite').split(',').map(s => s.trim()).filter(Boolean)])];
+      let r;
+      for (const m of models) {
+        url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+        // réflexion courte pour aller vite ; si le modèle refuse ce réglage, on relance sans
+        r = lvl === 'default' ? await call(base) : await call({ ...base, thinkingConfig: { thinkingLevel: lvl } });
+        if (r.status === 400 && lvl !== 'default') {
+          const t = await r.clone().text();
+          if (/thinking/i.test(t)) r = await call(base);
+        }
+        if (r.ok || ![404, 429, 500, 503].includes(r.status)) break;
+        console.log('modèle indisponible', m, r.status);
       }
       g = await r.json();
       if (!r.ok) {
+        console.log('gemini', r.status, JSON.stringify(g).slice(0, 300));
         const st = r.status === 429 ? 'gemini_quota' : 'gemini';
         return json({ error: st, detail: g && g.error && g.error.message || '' }, r.status === 429 ? 429 : 502);
       }
