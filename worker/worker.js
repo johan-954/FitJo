@@ -1,0 +1,156 @@
+/*
+  FitJo : serveur intermédiaire pour la photo d'assiette (Cloudflare Worker, offre gratuite).
+  Il garde la clé Gemini secrète, vérifie que la personne est connectée à FitJo
+  et limite le nombre de photos par personne et par jour.
+
+  Réglages à faire dans Cloudflare (Settings > Variables and Secrets) :
+    GEMINI_KEY        (Secret)   ta clé AI Studio
+    FIREBASE_PROJECT  (Texte)    fitjo-af404
+    ALLOWED_ORIGIN    (Texte)    https://johan-954.github.io
+    DAILY_LIMIT       (Texte)    5     photos par jour et par personne
+    OWNER_EMAILS      (Texte)    ton adresse Gmail (limite plus haute pour toi)
+    OWNER_LIMIT       (Texte)    30
+    MODEL             (Texte)    gemini-4-hydrogen   (à changer si Google renomme ses modèles)
+  Et une liaison KV (Bindings > KV namespace) nommée QUOTA.
+*/
+
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+let jwksCache = { keys: null, until: 0 };
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('Origin') || '';
+    const allowed = (env.ALLOWED_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
+    const okOrigin = allowed.includes(origin);
+    const cors = {
+      'Access-Control-Allow-Origin': okOrigin ? origin : allowed[0] || '',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Gemini-Key',
+      'Access-Control-Max-Age': '86400',
+      'Vary': 'Origin'
+    };
+    const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
+
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (req.method !== 'POST') return json({ error: 'method' }, 405);
+    if (!okOrigin) return json({ error: 'origin' }, 403);
+
+    // 1. La personne doit être connectée à FitJo (jeton Firebase signé par Google)
+    const auth = req.headers.get('Authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    let user;
+    try { user = await verifyFirebaseToken(token, env.FIREBASE_PROJECT); }
+    catch (e) { return json({ error: 'auth', detail: String(e.message || e) }, 401); }
+
+    // 2. Lecture de la requête
+    let body;
+    try { body = await req.json(); } catch (e) { return json({ error: 'body' }, 400); }
+    const images = Array.isArray(body.images) ? body.images.slice(0, 2) : [];
+    if (!images.length || images.some(i => typeof i !== 'string' || i.length > 3_000_000)) return json({ error: 'images' }, 400);
+
+    // 3. Quota : la clé perso d'un utilisateur ne consomme pas le quota partagé
+    const ownKey = (req.headers.get('X-Gemini-Key') || '').trim();
+    const owners = (env.OWNER_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+    const limit = owners.includes((user.email || '').toLowerCase()) ? +(env.OWNER_LIMIT || 30) : +(env.DAILY_LIMIT || 5);
+    const day = new Date().toISOString().slice(0, 10);
+    const qKey = `${user.uid}:${day}`;
+    let used = 0;
+    if (!ownKey) {
+      used = +(await env.QUOTA.get(qKey)) || 0;
+      if (used >= limit) return json({ error: 'quota', used, limit }, 429);
+    }
+
+    // 4. Appel à Gemini
+    const prompt = buildPrompt(body);
+    const parts = [{ text: prompt }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
+    const model = env.MODEL || 'gemini-4-hydrogen';
+    const schema = {
+      type: 'OBJECT',
+      properties: {
+        items: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING' }, grams: { type: 'NUMBER' },
+              kcal_100g: { type: 'NUMBER' }, prot_100g: { type: 'NUMBER' }, gluc_100g: { type: 'NUMBER' }, lip_100g: { type: 'NUMBER' }
+            },
+            required: ['name', 'grams', 'kcal_100g', 'prot_100g', 'gluc_100g', 'lip_100g']
+          }
+        },
+        comment: { type: 'STRING' }
+      },
+      required: ['items']
+    };
+    let g;
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ownKey || env.GEMINI_KEY },
+        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: schema } })
+      });
+      g = await r.json();
+      if (!r.ok) {
+        const st = r.status === 429 ? 'gemini_quota' : 'gemini';
+        return json({ error: st, detail: g && g.error && g.error.message || '' }, r.status === 429 ? 429 : 502);
+      }
+    } catch (e) { return json({ error: 'gemini', detail: String(e) }, 502); }
+
+    let out;
+    try { out = JSON.parse(g.candidates[0].content.parts.map(p => p.text || '').join('')); }
+    catch (e) { return json({ error: 'parse' }, 502); }
+
+    if (!ownKey) { used += 1; await env.QUOTA.put(qKey, String(used), { expirationTtl: 172800 }); }
+    return json({ items: (out.items || []).slice(0, 15), comment: out.comment || '', used: ownKey ? null : used, limit: ownKey ? null : limit });
+  }
+};
+
+function buildPrompt(b) {
+  const ref = b.ref && b.ref.label ? `Un objet de référence est posé à côté de l'assiette : ${b.ref.label}. Utilise-le comme échelle pour estimer les tailles et les volumes.` : `Il n'y a pas d'objet de référence : suppose une assiette standard de 26 cm de diamètre.`;
+  const two = (b.images || []).length > 1 ? `Tu reçois deux photos du même plat : la première vue du dessus (surface), la seconde de côté (hauteur des aliments). Combine-les pour estimer le volume.` : `Tu reçois une seule photo.`;
+  const note = b.note ? `Précision donnée par l'utilisateur, prioritaire sur ce que tu vois : « ${String(b.note).slice(0, 300)} ».` : '';
+  return `Tu es un nutritionniste. Analyse ce repas pour un suivi de calories.
+${two}
+${ref}
+${note}
+Pour chaque aliment visible, donne : son nom en français (court), son poids estimé en grammes tel que servi (cuit si cuit), et ses valeurs pour 100 g (kcal, protéines, glucides, lipides) d'après les tables nutritionnelles usuelles (Ciqual).
+Ajoute une ligne séparée pour la matière grasse de cuisson ou la sauce si elle est probable, même si elle n'est pas bien visible.
+Sois réaliste sur les portions : les gros tas d'aliments sont souvent sous-estimés.
+Dans "comment", une phrase courte sur la fiabilité de l'estimation (en français).`;
+}
+
+/* ----- vérification du jeton Firebase (RS256) avec les clés publiques de Google ----- */
+function b64urlToBytes(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function getKeys() {
+  if (jwksCache.keys && Date.now() < jwksCache.until) return jwksCache.keys;
+  const r = await fetch(JWKS_URL);
+  const j = await r.json();
+  const cc = r.headers.get('Cache-Control') || '';
+  const m = cc.match(/max-age=(\d+)/);
+  jwksCache = { keys: j.keys || [], until: Date.now() + (m ? +m[1] * 1000 : 3600000) };
+  return jwksCache.keys;
+}
+async function verifyFirebaseToken(token, projectId) {
+  if (!token || !projectId) throw new Error('missing');
+  const [h, p, s] = token.split('.');
+  if (!s) throw new Error('format');
+  const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(h)));
+  const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(p)));
+  if (header.alg !== 'RS256') throw new Error('alg');
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.aud !== projectId) throw new Error('aud');
+  if (payload.iss !== `https://securetoken.google.com/${projectId}`) throw new Error('iss');
+  if (!payload.exp || payload.exp < now - 60) throw new Error('expired');
+  if (!payload.sub) throw new Error('sub');
+  const jwk = (await getKeys()).find(k => k.kid === header.kid);
+  if (!jwk) throw new Error('kid');
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(s), new TextEncoder().encode(`${h}.${p}`));
+  if (!ok) throw new Error('signature');
+  return { uid: payload.sub, email: payload.email || '' };
+}
