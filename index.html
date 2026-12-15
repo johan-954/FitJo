@@ -128,6 +128,8 @@ nav button.on span{background:var(--bluebg);color:var(--blue2)}
 .fl .nm{flex:1}
 .fl .nm small{display:block;color:var(--mute);font-size:13px}
 .fl .kc{color:var(--mute);font-size:14px;white-space:nowrap}
+.fl .bd{display:inline-block;font-size:11px;font-weight:700;color:var(--blue2);border:1px solid var(--blue);border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:1px}
+.dbbtn{width:100%;margin-top:10px}
 .fl.sel{background:var(--bluebg);border-radius:14px;padding:12px 10px}
 .qty{background:var(--s2);border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:12px;position:sticky;bottom:0}
 .stp{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;align-items:center}
@@ -600,11 +602,23 @@ function renderS(){
     const mnm=MEALS.find(m=>m[0]===sh.meal)[1];
     let b='';
     if(sh.mode==='liste'){
+      loadDB();
       const q=norm(sh.q),list=S.foods.filter(f=>norm(f.name).includes(q)),rec=q?[]:S.recent.map(id=>S.foods.find(f=>f.id===id)).filter(Boolean);
       const rest=list.filter(f=>!rec.includes(f)),f=S.foods.find(x=>x.id===sh.sel);
       const row=x=>`<button class="fl ${x.id===sh.sel?'sel':''}" data-a="pick" data-v="${x.id}"><span class="nm">${esc(x.name)}<small>Portion ${x.por} g</small></span><span class="kc">${r0(x.k)} kcal/100 g</span></button>`;
-      b=`<input id="sq" placeholder="Rechercher un aliment" value="${esc(sh.q)}" autocomplete="off">
-      ${rec.length?`<div class="lbl">Récents</div><div>${rec.map(row).join('')}</div><div class="lbl">Tous mes aliments</div>`:'<div style="height:10px"></div>'}<div>${rest.map(row).join('')||'<p class="empty">Rien trouvé. Crée cet aliment dans l\'onglet Aliments, ou passe par la saisie libre.</p>'}</div>
+      const drow=(src,x,i)=>`<button class="fl" data-a="dbpick" data-v="${src}:${i}"><span class="nm">${esc(src==='c'?x.name:fullName(x))}${x.lec?'<span class="bd">Leclerc</span>':''}<small>P ${fr(x.p)}, G ${fr(x.g)}, L ${fr(x.l)} pour 100 g</small></span><span class="kc">${r0(x.k)} kcal</span></button>`;
+      let more='';
+      if(q.length>=2){
+        const ps=dbSearch(DB.p,sh.q,25),cs=dbSearch(DB.c,sh.q,12),on=sh.on&&sh.on.q===sh.q?sh.on:null;
+        if(DB.st!=='ok')more+=`<p class="small muted">Chargement de la base d'aliments…</p>`;
+        if(ps.length)more+=`<div class="lbl">Produits du commerce</div><div>${ps.map(x=>drow('p',x,x.i)).join('')}</div>`;
+        if(cs.length)more+=`<div class="lbl">Aliments bruts (table Ciqual)</div><div>${cs.map(x=>drow('c',x,x.i)).join('')}</div>`;
+        if(on&&on.st==='ok')more+=`<div class="lbl">En ligne (Open Food Facts)</div><div>${DB.on.length?DB.on.map((x,i)=>drow('o',x,i)).join(''):'<p class="empty">Aucun produit trouvé en ligne.</p>'}</div>`;
+        else more+=`<button class="btn ghost dbbtn" data-a="offs" ${on&&on.st==='load'?'disabled':''}>${on&&on.st==='load'?'Recherche en ligne…':on&&on.st==='err'?'Open Food Facts ne répond pas, réessayer':'Chercher « '+esc(sh.q.trim())+' » en ligne'}</button>`;
+      }
+      b=`<input id="sq" placeholder="Rechercher : skyr eco+, jambon, riz…" value="${esc(sh.q)}" autocomplete="off">
+      ${rec.length?`<div class="lbl">Récents</div><div>${rec.map(row).join('')}</div><div class="lbl">Tous mes aliments</div>`:q&&rest.length?'<div class="lbl">Mes aliments</div>':'<div style="height:10px"></div>'}<div>${rest.map(row).join('')}</div>
+      ${more}
       ${f?qtyBox(f,sh.qty,'Ajouter au '+mnm.toLowerCase(),'addfood'):''}`;
     }else if(sh.mode==='photo'){b=photoUI(mnm);
     }else if(sh.mode==='libre'){
@@ -685,6 +699,32 @@ function toast(t,undo){const e=document.getElementById('toast'),b=document.getEl
 document.getElementById('toastB').addEventListener('click',()=>{if(undoFn){undoFn();undoFn=null;save();render();renderS()}document.getElementById('toast').classList.remove('on')});
 
 /* ---------- actions ---------- */
+/* ---------- base d'aliments : Ciqual (bruts) + produits Open Food Facts (Leclerc et grandes marques) ---------- */
+const DB={c:null,p:null,st:'',on:null};
+function loadDB(){if(DB.st)return DB.ready;DB.st='load';
+  const get=n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok)throw r.status;return r.json()}).catch(()=>({f:[]}));
+  DB.ready=Promise.all([get('ciqual'),get('produits')]).then(([c,p])=>{
+    DB.c=c.f.map((x,i)=>({i,name:x[0],k:x[1],p:x[2],g:x[3],l:x[4],key:' '+norm(x[0])}));
+    DB.p=p.f.map((x,i)=>({i,name:x[0],brand:x[1],k:x[2],p:x[3],g:x[4],l:x[5],por:x[6],code:x[7],lec:x[8],key:' '+norm(x[0]+' '+x[1]).replace(/[^a-z0-9+% ]/g,' ')}));
+    DB.st='ok';if(sh&&sh.kind==='food'&&sh.mode==='liste')renderS()});
+  return DB.ready}
+function dbSearch(arr,q,n){const t=norm(q).replace(/[^a-z0-9+% ]/g,' ').split(/\s+/).filter(Boolean);if(!t.length||!arr)return [];const out=[];
+  for(const x of arr){let s=0,ok=true;for(const w of t){const j=x.key.indexOf(w);if(j<0){ok=false;break}s+=x.key[j-1]===' '?3:1}
+    if(!ok)continue;if(x.key.startsWith(' '+t[0]))s+=3;if(x.lec)s+=2;out.push([s-x.i/1e6,x])}
+  return out.sort((a,b)=>b[0]-a[0]).slice(0,n).map(a=>a[1])}
+const fullName=x=>x.brand&&!norm(x.name).includes(norm(x.brand))?x.name+' ('+x.brand+')':x.name;
+function dbFood(src,i){const x=src==='c'?DB.c[i]:src==='p'?DB.p[i]:DB.on[i];if(!x)return null;
+  const id=src==='c'?'q'+norm(x.name).replace(/[^a-z0-9]/g,'').slice(0,40):'c'+x.code;
+  let f=S.foods.find(a=>a.id===id);if(!f){f={id,name:src==='c'?x.name:fullName(x),k:r0(x.k),p:x.p,g:x.g,l:x.l,por:x.por||100,...(x.code?{code:x.code}:{})};S.foods.unshift(f)}
+  return f}
+async function offSearch(q){sh.on={q,st:'load',items:[]};renderS();
+  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),12000);
+    const r=await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=30&fields=code,product_name,product_name_fr,brands,nutriments,serving_quantity&tagtype_0=countries&tag_contains_0=contains&tag_0=france`,{signal:ctl.signal});clearTimeout(to);
+    const j=await r.json();DB.on=(j.products||[]).map(p=>{const n=p.nutriments||{},k=n['energy-kcal_100g']??(n.energy_100g!=null?n.energy_100g/4.184:null);
+      return {name:(p.product_name_fr||p.product_name||'').trim(),brand:(p.brands||'').split(',')[0].trim(),k:+k,p:+(+n.proteins_100g||0).toFixed(1),g:+(+n.carbohydrates_100g||0).toFixed(1),l:+(+n.fat_100g||0).toFixed(1),por:r0(+p.serving_quantity)||0,code:p.code}})
+      .filter(x=>x.name&&x.code&&isFinite(x.k)&&x.k>=0&&x.k<=900);
+    if(sh&&sh.on&&sh.on.q===q){sh.on={q,st:'ok'};renderS()}
+  }catch(e){if(sh&&sh.on&&sh.on.q===q){sh.on={q,st:'err'};renderS()}}}
 const bumpRecent=id=>{S.recent=[id,...S.recent.filter(x=>x!==id)].slice(0,8)};
 function addFood(f,q,meal,silent){const L=dayLog(cur)[meal];L.push(mk(f,q));bumpRecent(f.id);save();render();buzz(15);
   const mn=MEALS.find(m=>m[0]===meal)[1].toLowerCase();toast(`${f.name} ajouté au ${mn}`,()=>{L.pop()})}
@@ -713,6 +753,8 @@ document.addEventListener('click',e=>{
   case 'add':openS({kind:'food',meal:v,mode:'liste',q:'',sel:null,qty:100});break;
   case 'smeal':sh.meal=v;renderS();break;
   case 'smode':sh.mode=v;renderS();break;
+  case 'dbpick':{const [s,i]=v.split(':'),f=dbFood(s,+i);if(!f)break;save();sh.sel=f.id;sh.qty=f.por;renderS();setTimeout(()=>{const q=pn.querySelector('.qty');q&&q.scrollIntoView({block:'nearest',behavior:'smooth'})},30);break}
+  case 'offs':{const q=(sh.q||'').trim();if(q.length>=2)offSearch(q);break}
   case 'pick':{const f=S.foods.find(x=>x.id===v);sh.sel=v;sh.qty=f.por;renderS();setTimeout(()=>{const q=pn.querySelector('.qty');q&&q.scrollIntoView({block:'nearest',behavior:'smooth'})},30);break}
   case 'qstep':sh.qty=Math.max(0,(+sh.qty||0)+ +v);renderS();break;
   case 'qset':sh.qty=+v;renderS();break;
@@ -989,6 +1031,8 @@ async function lookup(code){
   const meal=sh&&sh.meal||mealNow();
   const known=S.foods.find(f=>f.code===code);
   if(known){openS({kind:'food',meal,mode:'liste',q:'',sel:known.id,qty:known.por});toast(known.name+' reconnu');return}
+  try{await Promise.race([loadDB(),new Promise(r=>setTimeout(r,2500))]);const i=DB.p?DB.p.findIndex(x=>x.code===code):-1;
+    if(i>=0){const f=dbFood('p',i);bumpRecent(f.id);save();openS({kind:'food',meal,mode:'liste',q:'',sel:f.id,qty:f.por});toast(f.name+' trouvé');return}}catch(e){}
   toast('Recherche du produit…');
   try{
     const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),9000);
