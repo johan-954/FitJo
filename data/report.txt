@@ -1,0 +1,8 @@
+Construction du 2026-12-15
+Ciqual : ressources trouvées sur data.gouv.fr : 0
+Ciqual : échec avec https://ciqual.anses.fr/cms/sites/default/files/inline-files/Table%20Ciqual%202020_FR_2020%2007%2007.xls : <HTTPError 404: 'Not Found'>
+Ciqual : aucune source utilisable, ancien fichier conservé
+OFF : 4966876 produits lus, 1307419 vendus en France, en 130 s
+OFF : 10402 produits Leclerc retenus
+OFF : 8000 produits autres marques retenus
+produits.json : 1479 Ko
