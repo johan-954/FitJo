@@ -1,0 +1,40 @@
+name: Base d'aliments
+
+# Met à jour data/ciqual.json et data/produits.json (gratuit pour un dépôt public).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 2 * *'   # le 2 de chaque mois
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build_foods.py'
+      - '.github/workflows/base-aliments.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: base-aliments
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pandas openpyxl xlrd
+      - run: python scripts/build_foods.py
+      - name: Enregistrer les fichiers
+        run: |
+          git config user.name "fitjo-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "Base d'aliments : mise à jour automatique"
+          git pull --rebase
+          git push
