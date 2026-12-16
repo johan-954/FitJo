@@ -343,7 +343,7 @@ const IMG={"Développé couché barre": "Barbell_Bench_Press_-_Medium_Grip.webp"
 
 const D_T={seche:{n:'Sèche',k:2100,p:150,g:230,l:65},maintien:{n:'Maintien',k:2500,p:150,g:305,l:75},cheat:{n:'Cheat meal',k:3000,p:150,g:375,l:100}};
 const MEALS=[['pdj','Petit-déjeuner'],['dej','Déjeuner'],['col','Collation'],['din','Dîner']];
-const ORDER=['push','pull','legs'],RN={push:'Push',pull:'Pull',legs:'Legs',libre:'Séance libre'};
+const ORDER=['push','pull','legs','upper'],RN={push:'Push',pull:'Pull',legs:'Legs',upper:'Haut du corps',libre:'Séance libre'};
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
@@ -383,9 +383,10 @@ I.feu='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="
 const FOODS0=[['Whey protéine',400,80,8,6,30],['Skyr nature',63,11,4,.2,150],['Blanc de poulet cuit',165,31,0,3.6,150],['Riz cuit',130,2.7,28,.3,200],['Pâtes cuites',157,5.8,31,.9,200],['Œufs',143,12.6,.7,9.5,120],['Flocons d\'avoine',372,13.5,59,7,60],['Banane',89,1.1,23,.3,120],['Pain complet',247,13,41,3.4,60],['Thon au naturel',116,26,0,1,100],['Fromage blanc 0 %',46,7.5,4,.2,200],['Huile d\'olive',900,0,0,100,10],['Amandes',579,21,22,50,25]].map((f,i)=>({id:'f'+i,name:f[0],k:f[1],p:f[2],g:f[3],l:f[4],por:f[5]}));
 const E=(name,sets,rest,note)=>({name,rest,note,sets:sets.map(([kg,reps])=>({kg,reps}))});
 const R0=()=>[
- {id:'push',name:'Push',ex:[E('Développé incliné Smith machine',[[30,10],[40,5],[50,8],[50,8],[50,8]],150,'Banc à 30°. 2 séries d\'échauffement, puis 3 × 6 à 8. Ajuste la charge à la 1re séance'),E('Chest press (développé décliné machine)',[[20,10],[30,10],[30,10]],90,'8 à 10 reps'),E('Développé militaire haltères assis',[[12,10],[12,10],[12,10]],90,'8 à 10 reps'),E('Élévation latérale poulie (1 bras)',[[5,12],[5,12],[5,12],[5,12]],60,'12 à 15 reps par bras'),E('Écarté assis machine',[[15,10],[15,10],[15,10]],60,'10 à 12 reps'),E('Extension triceps poulie',[[15,10],[17.5,10],[17.5,10],[12.5,10]],60,'Dernière série en dégressive')]},
- {id:'pull',name:'Pull',ex:[E('Tirage vertical poulie',[[50,8],[60,8],[60,8],[60,8]],120,'8 à 10 reps'),E('Rowing T-bar supination machine',[[30,10],[30,10],[30,10]],120,'8 à 10 reps'),E('Tirage horizontal poulie',[[50,10],[50,10],[50,10]],90,'10 à 12 reps'),E('Oiseau assis machine',[[5,15],[5,15],[5,15]],60,'12 à 15 reps'),E('Curl pupitre machine',[[20,15],[25,12],[25,12]],90,'10 à 12 reps'),E('Curl marteau poulie corde',[[17.5,12],[20,12],[20,12]],60,'10 à 12 reps')]},
- {id:'legs',name:'Legs',ex:[E('Hack squat',[[0,8],[0,8],[0,8],[0,8]],150,'6 à 8 reps'),E('Soulevé de terre roumain',[[0,10],[0,10],[0,10]],120,'8 à 10 reps'),E('Presse à cuisses',[[0,12],[0,12],[0,12]],90,'10 à 12 reps'),E('Leg extension',[[0,15],[0,15],[0,15]],60,'12 à 15 reps'),E('Leg curl',[[0,12],[0,12],[0,12]],60,'10 à 12 reps'),E('Mollets',[[0,15],[0,15],[0,15],[0,15]],60,'12 à 15 reps'),E('Relevés de jambes suspendu',[[0,12],[0,12],[0,12]],60,'10 à 15 reps')]}];
+ {id:'push',name:'Push',ex:[E('Développé incliné Smith machine',[[30,10],[40,5],[50,8],[50,8],[50,8]],150,'Banc à 30°. 2 séries d\'échauffement, puis 3 × 6 à 8. Ajuste la charge à la 1re séance'),E('Chest press (développé décliné machine)',[[20,10],[30,10],[30,10]],90,'8 à 10 reps'),E('Développé militaire haltères assis',[[12,10],[12,10],[12,10]],90,'8 à 10 reps'),E('Élévation latérale poulie (1 bras)',[[5,12],[5,12],[5,12],[5,12]],60,'12 à 15 reps par bras'),E('Écarté assis machine',[[15,10],[15,10],[15,10]],60,'10 à 12 reps'),E('Extension nuque poulie corde',[[12.5,12],[12.5,12],[12.5,12]],60,'10 à 12 reps, coudes près de la tête, bien étirer en bas'),E('Extension triceps poulie',[[15,10],[17.5,10],[17.5,10],[12.5,10]],60,'Dernière série en dégressive. Si la Smith est libre : développé couché prise serrée à la place')]},
+ {id:'pull',name:'Pull',ex:[E('Tirage vertical poulie',[[50,8],[60,8],[60,8],[60,8]],120,'8 à 10 reps'),E('Rowing T-bar supination machine',[[30,10],[30,10],[30,10]],120,'8 à 10 reps'),E('Tirage horizontal poulie',[[50,10],[50,10],[50,10]],90,'10 à 12 reps'),E('Oiseau assis machine',[[5,15],[5,15],[5,15]],60,'12 à 15 reps'),E('Curl pupitre machine',[[20,15],[25,12],[25,12]],90,'10 à 12 reps'),E('Curl incliné haltères',[[8,12],[8,12],[8,12]],60,'10 à 12 reps, banc à 45°, bras bien en arrière'),E('Élévation latérale poulie (1 bras)',[[5,12],[5,12],[5,12]],60,'12 à 15 reps par bras')]},
+ {id:'legs',name:'Legs',ex:[E('Hack squat',[[0,8],[0,8],[0,8],[0,8]],150,'6 à 8 reps'),E('Soulevé de terre roumain',[[0,10],[0,10],[0,10]],120,'8 à 10 reps'),E('Presse à cuisses',[[0,12],[0,12],[0,12]],90,'10 à 12 reps'),E('Leg extension',[[0,15],[0,15],[0,15]],60,'12 à 15 reps'),E('Leg curl assis',[[0,12],[0,12],[0,12]],60,'10 à 12 reps'),E('Mollets',[[0,15],[0,15],[0,15],[0,15]],60,'12 à 15 reps'),E('Relevés de jambes suspendu',[[0,12],[0,12],[0,12]],60,'10 à 15 reps')]},
+ {id:'upper',name:'Haut du corps',ex:[E('Développé couché haltères',[[22,10],[22,10],[22,10]],120,'8 à 10 reps'),E('Rowing haltère unilatéral',[[26,10],[26,10],[26,10]],90,'8 à 10 reps par bras'),E('Tirage vertical prise serrée',[[50,10],[50,10],[50,10]],90,'10 à 12 reps'),E('Élévations latérales haltères',[[8,15],[8,15],[8,15]],60,'12 à 15 reps'),E('Curl barre EZ',[[25,10],[25,10],[25,10]],60,'10 à 12 reps'),E('Barre au front',[[20,10],[20,10],[20,10]],60,'10 à 12 reps, barre vers le front ou juste derrière la tête')]}];
 const mk=(f,q)=>{const r=q/100;return {fid:f.id,name:f.name,q,k:f.k*r,p:f.p*r,g:f.g*r,l:f.l*r}};
 function seed(){
   const it=(n,q)=>mk(FOODS0.find(a=>a.name===n),q),log={};
@@ -401,7 +402,12 @@ if(!S.train){S.train=[1,2,4,5];S.sesOver={}}
 if(!S.T)S.T=JSON.parse(JSON.stringify(D_T));
 if(!S.recent)S.recent=['f0','f1','f2','f3'];
 if(!S.customEx)S.customEx=[];
-function ensure(){if(S.routines&&!(S.mig||{}).incSmith){S.mig={...(S.mig||{}),incSmith:1};const r=S.routines.find(x=>x.id==='push');
+function ensure(){if(S.routines&&!(S.mig||{}).prog2){S.mig={...(S.mig||{}),prog2:1};const D=R0(),g=id=>S.routines.find(x=>x.id===id),dx=(id,n)=>D.find(x=>x.id===id).ex.find(e=>e.name===n),has=(r,re)=>r.ex.some(e=>re.test(e.name));
+  const pu=g('push');if(pu&&!has(pu,/nuque|au-dessus/i)){const i=pu.ex.findIndex(e=>e.name==='Extension triceps poulie');pu.ex.splice(i>=0?i:pu.ex.length,0,dx('push','Extension nuque poulie corde'));if(i>=0)pu.ex[i+1].note=dx('push','Extension triceps poulie').note}
+  const pl=g('pull');if(pl){const i=pl.ex.findIndex(e=>e.name==='Curl marteau poulie corde');if(i>=0&&!has(pl,/inclin/i))pl.ex[i]=dx('pull','Curl incliné haltères');if(!has(pl,/latérale/i))pl.ex.push(dx('pull','Élévation latérale poulie (1 bras)'))}
+  const lg=g('legs');if(lg){const e=lg.ex.find(e=>e.name==='Leg curl');if(e)e.name='Leg curl assis'}
+  if(!g('upper'))S.routines.push(D.find(x=>x.id==='upper'))}
+if(S.routines&&!(S.mig||{}).incSmith){S.mig={...(S.mig||{}),incSmith:1};const r=S.routines.find(x=>x.id==='push');
   if(r&&!r.ex.some(e=>/inclin/i.test(e.name))){const i=r.ex.findIndex(e=>e.name==='Développé couché barre'),n=R0()[0].ex[0];if(i>=0)r.ex[i]=n;else r.ex.unshift(n)}}
 if(!S.daily)S.daily={};if(!S.goals)S.goals={eau:2500,pas:10000,som:8};if(!S.prof)S.prof={sex:'h',age:22,cm:178,kg:75};if(!S.T)S.T=JSON.parse(JSON.stringify(D_T));if(!S.recent)S.recent=[];if(!S.customEx)S.customEx=[];if(!S.hist)S.hist=[];if(!S.w)S.w=[];if(!S.over)S.over={};if(!S.sesOver)S.sesOver={};if(!S.train)S.train=[1,2,4,5];if(!S.routines)S.routines=R0();if(!S.log)S.log={};if(!S.foods)S.foods=FOODS0}
 ensure();
@@ -428,13 +434,13 @@ const dayLog=k=>S.log[k]||(S.log[k]={pdj:[],dej:[],col:[],din:[]});
 const sum=a=>a.reduce((s,x)=>({k:s.k+x.k,p:s.p+x.p,g:s.g+x.g,l:s.l+x.l}),{k:0,p:0,g:0,l:0});
 const daySum=k=>sum(MEALS.flatMap(m=>(S.log[k]||{})[m[0]]||[]));
 const mealNow=()=>{const h=new Date().getHours();return h<10?'pdj':h<15?'dej':h<18?'col':'din'};
-const nextR=()=>{const h=[...S.hist].reverse().find(x=>ORDER.includes(x.rid));const i=h?ORDER.indexOf(h.rid):-1;return S.routines.find(r=>r.id===ORDER[(i+1)%3])};
+const nextR=()=>{const h=[...S.hist].reverse().find(x=>ORDER.includes(x.rid));const i=h?ORDER.indexOf(h.rid):-1;return S.routines.find(r=>r.id===ORDER[(i+1)%ORDER.length])};
 const lastOf=name=>{for(let i=S.hist.length-1;i>=0;i--){const e=S.hist[i].ex.find(x=>x.name===name);if(e)return e.sets}return null};
 const e1=(kg,reps)=>kg*(1+reps/30);
 const bestOf=name=>{let b=0;for(const h of S.hist)for(const e of h.ex)if(e.name===name)for(const s of e.sets)b=Math.max(b,e1(s.kg,s.reps));return b};
 const vol=ex=>ex.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+s.kg*s.reps,0),0);
 function planMap(){const m={},done=S.hist.some(h=>h.d===today);let idx=ORDER.indexOf(nextR().id);
-  for(let i=done?1:0;i<150;i++){const d=addD(parse(today),i),k=key(d),o=S.sesOver[k];if(o==='rest')continue;if(o){m[k]=o;idx=(ORDER.indexOf(o)+1)%3;continue}if(S.train.includes(d.getDay())){m[k]=ORDER[idx];idx=(idx+1)%3}}return m}
+  for(let i=done?1:0;i<150;i++){const d=addD(parse(today),i),k=key(d),o=S.sesOver[k];if(o==='rest')continue;if(o){m[k]=o;idx=(ORDER.indexOf(o)+1)%ORDER.length;continue}if(S.train.includes(d.getDay())){m[k]=ORDER[idx];idx=(idx+1)%ORDER.length}}return m}
 function sesOf(k,pm){const h=S.hist.find(x=>x.d===k);if(h)return {rid:h.rid,done:true};if(k<today)return null;const r=(pm||planMap())[k];return r?{rid:r,done:false}:null}
 const th=(n,tag='span',attr='')=>IMG[n]?`<${tag} class="th" ${attr} style="background-image:url('img/${IMG[n]}')" aria-hidden="${tag==='span'}"></${tag}>`:`<${tag} class="th no" ${attr}>${esc(n[0]||'+')}</${tag}>`;
 const groupOf=n=>Object.keys(LIB).find(g=>LIB[g].includes(n))||'Perso';
@@ -536,7 +542,7 @@ function vCal(){
   for(let i=0;i<7;i++){const k=key(addD(ws,i));wk+=T()[typeOf(k)].k;if(sesOf(k,pm))nS++}
   const maint=T().maintien.k*7,loss=(maint-wk)/7700;
   return head('Calendrier')+`<section class="card"><div class="row" style="margin-bottom:12px"><button class="ib" data-a="mon" data-v="-1" aria-label="Mois précédent">${I.l}</button><h2 style="font-size:26px;text-transform:capitalize">${first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</h2><button class="ib" data-a="mon" data-v="1" aria-label="Mois suivant">${I.r}</button></div>
-  <div class="cal">${['L','M','M','J','V','S','D'].map(d=>`<div class="h">${d}</div>`).join('')}${days.map(d=>{const k=key(d),ty=typeOf(k),s=sesOf(k,pm);return `<button class="cd t-${ty} ${k===today?'td':''} ${d.getMonth()!==m?'out':''} ${k<today?'past':''}" data-a="cday" data-v="${k}" aria-label="${fd(k,{day:'numeric',month:'long'})}, ${T()[ty].n}${s?', '+RN[s.rid]:''}"><span class="dn">${d.getDate()}</span><span class="bar2"></span><em class="${s?(s.done?'dn2':'pl'):''}">${s?(s.done?'✓ ':'')+(s.rid==='libre'?'Libre':RN[s.rid]):''}</em></button>`}).join('')}</div>
+  <div class="cal">${['L','M','M','J','V','S','D'].map(d=>`<div class="h">${d}</div>`).join('')}${days.map(d=>{const k=key(d),ty=typeOf(k),s=sesOf(k,pm);return `<button class="cd t-${ty} ${k===today?'td':''} ${d.getMonth()!==m?'out':''} ${k<today?'past':''}" data-a="cday" data-v="${k}" aria-label="${fd(k,{day:'numeric',month:'long'})}, ${T()[ty].n}${s?', '+RN[s.rid]:''}"><span class="dn">${d.getDate()}</span><span class="bar2"></span><em class="${s?(s.done?'dn2':'pl'):''}">${s?(s.done?'✓ ':'')+(s.rid==='libre'?'Libre':s.rid==='upper'?'Haut':RN[s.rid]):''}</em></button>`}).join('')}</div>
   <div class="lg">${['seche','maintien','cheat'].map(k=>`<span class="tag t-${k}"><i></i>${T()[k].n}, ${T()[k].k} kcal</span>`).join('')}</div></section>
   <section class="card"><h3 style="font-size:22px;margin-bottom:12px">Cette semaine</h3><div class="wk"><div class="k"><b>${wk.toLocaleString('fr-FR')}</b><span>kcal prévues</span></div><div class="k"><b>${nS}</b><span>séance${nS>1?'s':''} de muscu</span></div></div><p class="small muted" style="margin:12px 0 0">${loss>0.02?'Perte estimée : environ '+fr(loss,2)+' kg de gras, par rapport à un maintien de '+T().maintien.k+' kcal par jour.':'Semaine au maintien : pas de perte prévue.'}</p></section>
   <section class="card"><h3 style="font-size:22px">Mes jours de muscu</h3><div class="wd">${[[1,'L'],[2,'M'],[3,'M'],[4,'J'],[5,'V'],[6,'S'],[0,'D']].map(w=>`<button data-a="tw" data-v="${w[0]}" class="${S.train.includes(w[0])?'on':''}" aria-pressed="${S.train.includes(w[0])}">${w[1]}</button>`).join('')}</div><p class="small muted" style="margin:10px 0 0">Push, Pull et Legs s'y placent dans l'ordre. Touche un jour du calendrier pour déplacer une séance : la suite se recalcule.</p></section>`;
@@ -645,8 +651,8 @@ function renderS(){
     pn.innerHTML=shHead(`<span style="text-transform:capitalize">${fd(k,{weekday:'long',day:'numeric',month:'long'})}</span>`)+
     `<p class="muted" style="margin-top:-4px">${T()[typeOf(k)].n}, ${s?RN[s.rid]+(s.done?' (faite)':''):'pas de muscu'}</p>
     <div class="lbl">Nutrition</div><div class="seg">${[['seche','Sèche'],['maintien','Maintien'],['cheat','Cheat'],['auto','Auto']].map(o=>`<button data-a="dty" data-v="${o[0]}" class="${o[0]!=='auto'?'t-'+o[0]:''} ${ty===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>
-    <div class="lbl">Muscu</div><div class="seg">${[['push','Push'],['pull','Pull'],['legs','Legs'],['rest','Repos'],['auto','Auto']].map(o=>`<button data-a="dse" data-v="${o[0]}" class="${se===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>
-    <p class="small muted" style="margin:14px 0 4px">Auto suit tes jours habituels et l'ordre Push, Pull, Legs.</p>
+    <div class="lbl">Muscu</div><div class="seg">${[['push','Push'],['pull','Pull'],['legs','Legs'],['upper','Haut'],['rest','Repos'],['auto','Auto']].map(o=>`<button data-a="dse" data-v="${o[0]}" class="${se===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>
+    <p class="small muted" style="margin:14px 0 4px">Auto suit tes jours habituels et l'ordre Push, Pull, Legs, Haut du corps.</p>
     <button class="btn ghost" data-a="goday" data-v="${k}" style="margin-top:10px">Voir les repas de ce jour</button>`;
   }else if(sh.kind==='ex'){
     const all=[...Object.values(LIB).flat(),...S.customEx],src=sh.g==='Tous'?all:sh.g==='Perso'?S.customEx:LIB[sh.g],q=norm(sh.q),list=src.filter(n=>norm(n).includes(q));
