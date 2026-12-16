@@ -507,7 +507,8 @@ function vSalle(){
   const n=nextR(),last=S.hist.slice(-12).reverse();
   return head('Séances')+`<section class="card hero"><small>Prochaine séance</small><h2>${n.name}</h2><p>${n.ex.length} exercices, environ ${r0(n.ex.reduce((a,e)=>a+e.sets.length*(e.rest+45),0)/60)} min</p><div class="thumbs">${n.ex.slice(0,6).map(e=>th(e.name)).join('')}</div><button class="btn" data-a="start" data-v="${n.id}">Démarrer ${n.name}</button></section>
   ${S.routines.map(r=>`<details class="card rt"><summary class="row"><div><h3>${esc(r.name)}</h3><div class="small muted">${r.ex.length} exercices, ${r.ex.reduce((a,e)=>a+e.sets.length,0)} séries</div></div><div class="row" style="gap:6px"><span class="ch">${I.down}</span><button class="btn sm ghost" data-a="start" data-v="${r.id}">Démarrer</button></div></summary>
-  ${r.ex.map(e=>{const w=e.sets[e.sets.length-1];return `<div class="exl">${th(e.name)}<span class="nm">${esc(e.name)}</span><small>${e.sets.length} × ${w.reps}${w.kg?', '+fkg(w.kg)+' kg':''}</small></div>`}).join('')}</details>`).join('')}
+  ${r.ex.map((e,i)=>{const w=e.sets[e.sets.length-1];return `<div class="exl">${th(e.name)}<span class="nm">${esc(e.name)}</span><small>${e.sets.length} × ${w.reps}${w.kg?', '+fkg(w.kg)+' kg':''}</small><button class="btn sm ghost" style="width:auto;padding:4px 10px" data-a="rtdel" data-v="${r.id}:${i}" aria-label="Retirer du programme">✕</button></div>`}).join('')}
+  ${(()=>{const o=R0().find(x=>x.id===r.id),m=o?o.ex.filter(e=>!r.ex.some(x=>x.name===e.name)):[];return m.length?`<button class="btn ghost" style="margin-top:10px" data-a="rtfix" data-v="${r.id}">Remettre ${m.length} exercice${m.length>1?'s':''} d'origine (${esc(m.map(e=>e.name).join(', '))})</button>`:''})()}</details>`).join('')}
   <section class="card row"><div><h3 style="font-size:24px">Séance libre</h3><div class="small muted">Avec des potes ou pour changer : tu choisis les exos sur place.</div></div><button class="btn sm ghost" data-a="start" data-v="libre">Démarrer</button></section>
   <div class="lbl">Historique</div><section class="card">${last.length?last.map(h=>`<div class="hist"><div class="d"><b>${parse(h.d).getDate()}</b><small>${fd(h.d,{month:'short'})}</small></div><div class="nm">${esc(h.name)}<small>${h.min} min, ${h.ex.reduce((a,e)=>a+e.sets.length,0)} séries${h.pr?', '+h.pr+' record'+(h.pr>1?'s':''):''}</small></div><div class="v">${r0(h.vol).toLocaleString('fr-FR')} kg</div></div>`).join(''):'<p class="empty">Tes séances terminées apparaîtront ici, avec leur durée et le poids total soulevé.</p>'}</section>`;
 }
@@ -736,7 +737,10 @@ function nextLabel(){const [ei,si]=curSet();if(ei<0)return '';const e=S.act.ex[e
 function finish(){
   const a=S.act,ex=a.ex.map(e=>({name:e.name,sets:e.sets.filter(s=>s.done).map(s=>({kg:+s.kg||0,reps:+s.reps||0}))})).filter(e=>e.sets.length);
   if(!ex.length){toast('Valide au moins une série avec ✓ avant de terminer');return}
-  const r=S.routines.find(x=>x.id===a.rid);if(r)r.ex=a.ex.map(e=>({name:e.name,rest:e.rest,note:e.note,sets:e.sets.map(s=>({kg:+s.kg||0,reps:+s.reps||0}))}));
+  const r=S.routines.find(x=>x.id===a.rid);if(r){
+    // charges mises à jour ; un exo retiré pendant la séance reste dans le programme (simple saut ce jour-là)
+    const nx=a.ex.map(e=>({name:e.name,rest:e.rest,note:e.note,sets:e.sets.map(s=>({kg:+s.kg||0,reps:+s.reps||0}))}));
+    r.ex.forEach((e,i)=>{if(!nx.some(x=>x.name===e.name))nx.splice(Math.min(i,nx.length),0,e)});r.ex=nx}
   const h={d:today,rid:a.rid,name:a.name,min:Math.max(1,r0((Date.now()-a.start)/60000)),ex,pr:a.ex.reduce((x,e)=>x+e.sets.filter(s=>s.pr&&s.done).length,0)};h.vol=vol(ex);
   S.hist.push(h);S.act=null;stopRest();save();render();scrollTo(0,0);buzz([30,60,30]);openS({kind:'done',h});
 }
@@ -808,7 +812,11 @@ document.addEventListener('click',e=>{
   case 'rest':{const d=+v;if(!d)stopRest();else{rest.end+=d*1000;rest.dur=Math.max(rest.dur+d,1);tick()}break}
   case 'sadd':{const ex=S.act.ex[+v],l=ex.sets[ex.sets.length-1]||{kg:0,reps:10};ex.sets.push({kg:l.kg,reps:l.reps,done:false});save();render();break}
   case 'sdel':{S.act.focus=null;const ex=S.act.ex[+v];if(ex.sets.length){const x=ex.sets.pop();save();render();toast('Série retirée',()=>ex.sets.push(x))}break}
-  case 'exdel':{S.act.focus=null;const i=+v,x=S.act.ex.splice(i,1)[0];save();render();toast(x.name+' retiré',()=>S.act.ex.splice(i,0,x));break}
+  case 'rtdel':{const [id,i]=v.split(':'),r=S.routines.find(x=>x.id===id);if(!r)break;if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Sûr ?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='✕'}},3000);break}
+    const x=r.ex.splice(+i,1)[0];save();render();toast(x.name+' retiré du programme',()=>r.ex.splice(+i,0,x));break}
+  case 'rtfix':{const r=S.routines.find(x=>x.id===v),o=R0().find(x=>x.id===v);if(!r||!o)break;
+    o.ex.forEach((e,i)=>{if(!r.ex.some(x=>x.name===e.name))r.ex.splice(Math.min(i,r.ex.length),0,e)});save();render();toast('Programme '+r.name+' complété');break}
+  case 'exdel':{S.act.focus=null;const i=+v,x=S.act.ex.splice(i,1)[0];save();render();toast(x.name+' retiré de cette séance',()=>S.act.ex.splice(i,0,x));break}
   case 'expick':openS({kind:'ex',q:'',g:'Tous'});setTimeout(()=>document.getElementById('xq')?.focus(),250);break;
   case 'exg':sh.g=v;renderS();break;
   case 'exadd':addEx(v);break;
