@@ -71,6 +71,7 @@ nav button.on span{background:var(--bluebg);color:var(--blue2)}
 .tag i{width:8px;height:8px;border-radius:9px;background:currentColor}
 .t-seche{color:var(--seche)}.t-maintien{color:var(--maintien)}.t-cheat{color:var(--cheat)}
 .empty{color:var(--mute);font-size:15px;padding:6px 0}
+.btn:disabled{opacity:.45}
 .lbl{font-size:14px;color:var(--mute);margin:18px 2px 8px;font-weight:600}
 </style>
 <nav><div class="in" id="nav"></div></nav>
@@ -758,6 +759,14 @@ function renderS(){
     <div class="grid2" style="margin-bottom:14px">${[[h.min+' min','Durée'],[h.ex.reduce((a,e)=>a+e.sets.length,0),'Séries'],[r0(h.vol).toLocaleString('fr-FR')+' kg','Volume total'],[h.pr||0,'Records battus']].map(x=>`<div class="card" style="margin:0;text-align:center;padding:14px"><b class="c" style="font-size:30px">${x[0]}</b><div class="small muted">${x[1]}</div></div>`).join('')}</div>
     ${sh.ups&&sh.ups.length?`<div class="lbl" style="margin-top:0">Prochaine fois, ça monte</div><div class="card" style="margin:0 0 14px">${sh.ups.map(u=>`<div class="exl"><span class="nm">${esc(u.n)}</span><span class="upb" style="margin:0">${esc(u.t)}</span><small>${fkg(u.s.kg)} kg × ${u.s.reps}</small></div>`).join('')}</div>`:''}
     <button class="btn" data-a="close">Fermer</button>`;
+  }else if(sh.kind==='link'){
+    const its=sh.L.items,ok=its.filter(x=>x.st==='ok'),t=sum(ok),ld=its.some(x=>x.st==='load'),nl=needLogin(),rdy=linkReady();
+    const sub=x=>x.st==='load'?'Recherche du produit…':x.st==='nf'?'Introuvable, ne sera pas ajouté':(x.q?r0(x.q)+' g, ':'')+'P '+r0(x.p)+', G '+r0(x.g)+', L '+r0(x.l);
+    pn.innerHTML=shHead('Ajout rapide')+`<p class="small muted" style="margin:0 2px 4px;text-transform:capitalize">${fd(sh.L.d,{weekday:'long',day:'numeric',month:'long'})}</p>
+    ${MEALS.filter(m=>its.some(x=>x.meal===m[0])).map(([m,n])=>`<div class="lbl">${n}</div><section class="card" style="margin:0;padding-top:4px;padding-bottom:4px">${its.map((x,i)=>x.meal!==m?'':`<div class="it" style="${i===its.findIndex(y=>y.meal===m)?'border-top:0':''}"><span class="nm">${esc(x.name)}<small>${sub(x)}</small></span><span class="kc">${x.st==='ok'?r0(x.k):''}</span><button class="x" data-a="lkdel" data-v="${i}" aria-label="Retirer">${I.x}</button></div>`).join('')}</section>`).join('')}
+    ${its.length?`<p style="margin:16px 2px"><b>Total : ${r0(t.k)} kcal</b><span class="muted">, P ${r0(t.p)}, G ${r0(t.g)}, L ${r0(t.l)}</span></p>`:'<p class="empty">Plus rien à ajouter.</p>'}
+    ${nl?`<button class="btn gbtn" data-a="login">${G_ICON}Se connecter pour ajouter</button>`:`<button class="btn" data-a="lkok" ${!ok.length||ld||!rdy?'disabled':''}>${!rdy?'Synchronisation…':ld?'Recherche des produits…':ok.length?'Ajouter '+ok.length+' aliment'+(ok.length>1?'s':''):'Rien à ajouter'}</button>`}
+    <p class="small muted" style="margin:10px 2px 0">Tu pourras changer les grammes ensuite en touchant l'aliment dans le repas.</p>`;
   }
 }
 
@@ -870,6 +879,8 @@ document.addEventListener('click',e=>{
     closeS();save();render();toast(its.length+' aliment'+(its.length>1?'s':'')+' ajouté'+(its.length>1?'s':''),()=>L.splice(n0));break}
   case 'bcgo':{const c=(document.getElementById('bc').value||'').replace(/\D/g,'');if(c.length<8){toast('Un code-barres fait 8 ou 13 chiffres');break}lookup(c);break}
   case 'login':login();break;
+  case 'lkdel':sh.L.items.splice(+v,1);renderS();break;
+  case 'lkok':applyLink();break;
   case 'logout':logout();break;
   case 'local':S.localOnly=true;save();render();break;
   case 'eau':{const d=dly(cur);d.eau=Math.max(0,(d.eau||0)+ +v);save();render();buzz(10);break}
@@ -1163,8 +1174,62 @@ async function lookup(code){
 /* ---------- appli installable ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.endsWith('claudeusercontent.com')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 
+/* ---------- lien d'ajout rapide ----------
+   #add=AAAA-MM-JJ|repas|élément|élément…   (la date est facultative, aujourd'hui par défaut)
+   repas : pdj, dej, col ou din (on peut en mettre plusieurs : les éléments suivants vont dans ce repas)
+   élément : code-barres:grammes   ex. 3450970000192:125
+             id d'aliment:grammes  ex. f0:30 (la whey)
+             t:nom:kcal:prot:gluc:lip (saisie libre, valeurs totales ; nom encodé pour une URL)
+   Rien n'est ajouté avant d'appuyer sur « Ajouter ». */
+const linkReady=()=>!FIREBASE_CONFIG||S.localOnly||cloud.state==='error'||(!!cloud.user&&!pulling);
+function readLink(){
+  const h=location.hash;if(!h.startsWith('#add='))return;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  const tk=h.slice(5).replace(/%7C/gi,'|').split('|').map(x=>x.trim()).filter(Boolean);
+  let d=today,meal=mealNow();const items=[];
+  if(tk[0]&&/^\d{4}-\d{2}-\d{2}$/.test(tk[0]))d=tk.shift();
+  for(const t of tk){
+    if(MEALS.some(m=>m[0]===t)){meal=t;continue}
+    const f=t.split(':').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}}),n=x=>+String(x||'').replace(',','.')||0;
+    if(f[0]==='t'&&f.length>=3)items.push({meal,st:'ok',name:f[1]||'Repas',q:0,k:n(f[2]),p:n(f[3]),g:n(f[4]),l:n(f[5])});
+    else if(f[0])items.push({meal,st:'load',ref:f[0],q:n(f[1]),name:f[0]});
+  }
+  if(!items.length){toast('Lien d\'ajout vide');return}
+  openS({kind:'link',L:{d,items}});
+  items.filter(x=>x.st==='load').forEach(linkFind);
+}
+async function linkFind(x){
+  const set=(f,src)=>{const q=x.q||f.por||100,m=mk(f,q);Object.assign(x,{st:'ok',src,food:f,q,name:f.name,k:m.k,p:m.p,g:m.g,l:m.l})};
+  const ref=x.ref,code=/^\d{6,14}$/.test(ref)?ref:null;
+  let f=S.foods.find(a=>a.id===ref||(code&&a.code===code));
+  if(!f&&code){
+    try{await loadDB();const i=DB.p.findIndex(a=>a.code===code);if(i>=0){const a=DB.p[i];f={id:'c'+code,code,name:fullName(a),k:r0(a.k),p:a.p,g:a.g,l:a.l,por:a.por||100}}}catch(e){}
+    if(!f)try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),9000);
+      const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_fr,brands,nutriments,serving_quantity`,{signal:ctl.signal});clearTimeout(to);
+      const j=await r.json(),p=j&&j.product,n=p&&p.nutriments,kc=n&&(n['energy-kcal_100g']??(n.energy_100g!=null?n.energy_100g/4.184:null));
+      if(j.status===1&&kc!=null){const br=(p.brands||'').split(',')[0].trim(),nm=(p.product_name_fr||p.product_name||'Produit '+code).trim();
+        f={id:'c'+code,code,name:br&&!norm(nm).includes(norm(br))?nm+' ('+br+')':nm,k:r0(kc),p:+(+n.proteins_100g||0).toFixed(1),g:+(+n.carbohydrates_100g||0).toFixed(1),l:+(+n.fat_100g||0).toFixed(1),por:r0(+p.serving_quantity)||100}}}catch(e){}
+  }
+  if(f)set(f);else x.st='nf';
+  if(sh&&sh.kind==='link')renderS();
+}
+function applyLink(){
+  if(!linkReady())return;
+  const L=sh.L,ok=L.items.filter(x=>x.st==='ok');if(!ok.length)return;
+  const day=dayLog(L.d),added=[];
+  for(const x of ok){
+    if(x.food){let f=S.foods.find(a=>a.id===x.food.id);if(!f){f=x.food;S.foods.unshift(f)}bumpRecent(f.id);day[x.meal].push(mk(f,x.q))}
+    else day[x.meal].push({name:x.name,q:0,k:x.k,p:x.p,g:x.g,l:x.l});
+    added.push([x.meal,day[x.meal].length-1]);
+  }
+  cur=L.d;tab='jour';closeS();save();render();scrollTo(0,0);buzz(15);
+  toast(`${ok.length} aliment${ok.length>1?'s':''} ajouté${ok.length>1?'s':''}`,()=>{added.reverse().forEach(([m,i])=>day[m].splice(i,1))});
+}
+addEventListener('hashchange',readLink);
+
 render();
 initCloud();
+readLink();
 }
 </script>
 </body>

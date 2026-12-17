@@ -22,6 +22,15 @@ Appli perso de suivi nutrition et musculation : repas et macros selon le type de
 6. **Firebase > Authentication > Paramètres > Domaines autorisés** : ajouter `johan-954.github.io`.
 7. Ouvrir `https://johan-954.github.io/FitJo/` sur le téléphone, se connecter, puis menu ⋮ > « Ajouter à l'écran d'accueil ».
 
+## Lien d'ajout rapide
+
+Un lien de la forme `https://johan-954.github.io/FitJo/#add=2026-12-17|dej|3450970000192:125|f0:30` ouvre FitJo avec un récapitulatif. Rien n'est ajouté avant d'appuyer sur « Ajouter ».
+
+- Date `AAAA-MM-JJ` en premier (facultative, aujourd'hui par défaut).
+- Repas : `pdj`, `dej`, `col` ou `din`. Les éléments qui suivent vont dans ce repas, on peut en enchaîner plusieurs.
+- `code-barres:grammes` pour un produit, `id:grammes` pour un aliment perso (ex. `f0` pour la whey).
+- `t:Nom:kcal:prot:gluc:lip` pour une saisie libre (valeurs totales, nom encodé pour une URL).
+
 ## Mettre à jour
 
 Modifier les fichiers sur GitHub : la nouvelle version est en ligne en environ une minute. Si l'ancienne reste affichée, changer `fitjo-v1` en `fitjo-v2` dans `sw.js`.
