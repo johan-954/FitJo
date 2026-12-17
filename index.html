@@ -1175,7 +1175,7 @@ async function lookup(code){
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.endsWith('claudeusercontent.com')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 
 /* ---------- lien d'ajout rapide ----------
-   #add=AAAA-MM-JJ|repas|élément|élément…   (la date est facultative, aujourd'hui par défaut)
+   #add=AAAA-MM-JJ,repas,élément,élément…   (séparateur : virgule, ou | ou ; ; la date est facultative)
    repas : pdj, dej, col ou din (on peut en mettre plusieurs : les éléments suivants vont dans ce repas)
    élément : code-barres:grammes   ex. 3450970000192:125
              id d'aliment:grammes  ex. f0:30 (la whey)
@@ -1185,7 +1185,7 @@ const linkReady=()=>!FIREBASE_CONFIG||S.localOnly||cloud.state==='error'||(!!clo
 function readLink(){
   const h=location.hash;if(!h.startsWith('#add='))return;
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
-  const tk=h.slice(5).replace(/%7C/gi,'|').split('|').map(x=>x.trim()).filter(Boolean);
+  const tk=h.slice(5).split(/[|,;]|%7C|%2C|%3B/i).map(x=>x.trim()).filter(Boolean);
   let d=today,meal=mealNow();const items=[];
   if(tk[0]&&/^\d{4}-\d{2}-\d{2}$/.test(tk[0]))d=tk.shift();
   for(const t of tk){

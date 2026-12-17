@@ -24,7 +24,7 @@ Appli perso de suivi nutrition et musculation : repas et macros selon le type de
 
 ## Lien d'ajout rapide
 
-Un lien de la forme `https://johan-954.github.io/FitJo/#add=2026-12-17|dej|3450970000192:125|f0:30` ouvre FitJo avec un récapitulatif. Rien n'est ajouté avant d'appuyer sur « Ajouter ».
+Un lien de la forme `https://johan-954.github.io/FitJo/#add=2026-12-17,dej,3450970000192:125,f0:30` ouvre FitJo avec un récapitulatif (les éléments sont séparés par des virgules ; `|` et `;` marchent aussi). Rien n'est ajouté avant d'appuyer sur « Ajouter ».
 
 - Date `AAAA-MM-JJ` en premier (facultative, aujourd'hui par défaut).
 - Repas : `pdj`, `dej`, `col` ou `din`. Les éléments qui suivent vont dans ce repas, on peut en enchaîner plusieurs.
